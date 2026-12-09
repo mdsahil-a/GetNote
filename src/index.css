@@ -1,0 +1,146 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --neu-bg: #e6ebf2;
+    --neu-surface: #e6ebf2;
+    --neu-light: #ffffff;
+    --neu-dark: #c2cbd8;
+    --neu-dark-strong: #b4bfcf;
+    --neu-ink: #1e293b;
+    --neu-muted: #5b687c;
+  }
+
+  body {
+    background-color: var(--neu-bg);
+    color: var(--neu-ink);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  code, pre, .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+}
+
+/* Softened neumorphic utility classes */
+.neu-surface {
+  background-color: #e6ebf2;
+}
+
+.neu-raised {
+  background-color: #e9eef5;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    4px 4px 12px rgba(163, 177, 198, 0.35),
+    -4px -4px 12px rgba(255, 255, 255, 0.72);
+}
+
+.neu-raised-sm {
+  background-color: #e9eef5;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow:
+    3px 3px 8px rgba(163, 177, 198, 0.3),
+    -3px -3px 8px rgba(255, 255, 255, 0.7);
+}
+
+.neu-raised-lg {
+  background-color: #e9eef5;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow:
+    6px 6px 16px rgba(163, 177, 198, 0.38),
+    -6px -6px 16px rgba(255, 255, 255, 0.78);
+}
+
+.neu-inset {
+  background-color: #e4e9f1;
+  box-shadow:
+    inset 3px 3px 7px rgba(163, 177, 198, 0.42),
+    inset -3px -3px 7px rgba(255, 255, 255, 0.78);
+}
+
+.neu-inset-sm {
+  background-color: #e4e9f1;
+  box-shadow:
+    inset 2px 2px 5px rgba(163, 177, 198, 0.38),
+    inset -2px -2px 5px rgba(255, 255, 255, 0.75);
+}
+
+.neu-btn {
+  background-color: #ebeef5;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow:
+    3px 3px 7px rgba(163, 177, 198, 0.34),
+    -3px -3px 7px rgba(255, 255, 255, 0.78);
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.neu-btn:hover {
+  box-shadow:
+    4px 4px 10px rgba(163, 177, 198, 0.42),
+    -4px -4px 10px rgba(255, 255, 255, 0.88);
+  transform: translateY(-1px);
+}
+
+.neu-btn:active {
+  box-shadow:
+    inset 2px 2px 5px rgba(163, 177, 198, 0.42),
+    inset -2px -2px 5px rgba(255, 255, 255, 0.78);
+  transform: translateY(0);
+}
+
+.neu-btn-primary {
+  background-color: #7c3aed;
+  color: #ffffff;
+  box-shadow:
+    0 2px 8px rgba(124, 58, 237, 0.24),
+    0 1px 2px rgba(15, 23, 42, 0.08);
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.neu-btn-primary:hover {
+  background-color: #6d28d9;
+  box-shadow:
+    0 4px 12px rgba(124, 58, 237, 0.3),
+    0 1px 3px rgba(15, 23, 42, 0.1);
+  transform: translateY(-1px);
+}
+
+.neu-btn-primary:active {
+  background-color: #5b21b6;
+  box-shadow: inset 0 2px 4px rgba(46, 16, 101, 0.35);
+  transform: translateY(0);
+}
+
+.neu-card-hover {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+}
+
+.neu-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    6px 6px 15px rgba(163, 177, 198, 0.4),
+    -6px -6px 15px rgba(255, 255, 255, 0.82);
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #e6ebf2;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #bcc6d6;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #9aa7bc;
+}
