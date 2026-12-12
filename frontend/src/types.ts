@@ -1,4 +1,4 @@
-export type PageId = 'search' | 'papers' | 'notes' | 'saved' | 'upload';
+export type PageId = 'search' | 'papers' | 'notes' | 'saved' | 'upload' | 'profile';
 
 export type ResourceKind = 'question_paper' | 'subject_notes';
 
@@ -26,16 +26,20 @@ export interface PreviewSection {
 export interface AcademicResource {
   id: string;
   kind: ResourceKind;
+  resourceType?: 'paper' | 'notes';
   title: string;
   subject: string;
   subjectCode: string;
   regulation: Regulation;
   year: StudyYear;
   semesterNumber: number;
+  semester?: number;
   branch: Branch;
   examType?: ExamType;
   noteCategory?: NoteCategory;
+  documentType?: string;
   examYear: number;
+  academicYear?: string;
   examMonth: string;
   uploaderName: string;
   uploaderRole: UploaderRole;
@@ -47,9 +51,14 @@ export interface AcademicResource {
   tags: string[];
   description: string;
   verifiedByFaculty: boolean;
+  isPublished?: boolean;
+  status?: 'pending' | 'approved' | 'rejected';
+  rejectionReason?: string | null;
   fileName: string;
   fileUrl?: string;
-  previewContent: {
+  pdfUrl?: string;
+  downloadUrl?: string;
+  previewContent?: {
     duration?: string;
     maxMarks?: string;
     sections: PreviewSection[];
@@ -66,4 +75,23 @@ export interface FilterState {
   onlyVerified: boolean;
   onlyBookmarked: boolean;
   sortBy: 'relevance' | 'newest' | 'downloads';
+}
+
+export interface UserProfile {
+  id: string;
+  registerNumber: string;
+  branch: Branch;
+  fullName: string;
+  email: string | null;
+  role: 'student' | 'admin';
+  savedDocumentIds: string[];
+  savedCount: number;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface DocumentCounts {
+  papers: number;
+  notes: number;
+  total: number;
 }

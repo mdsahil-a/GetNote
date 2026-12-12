@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FileUp } from 'lucide-react';
+import { ApiClientError, uploadApi } from '../services/api';
 import type {
   AcademicResource,
   Branch,
@@ -8,12 +9,11 @@ import type {
   Regulation,
   ResourceKind,
   StudyYear,
-  UploaderRole,
 } from '../types';
 
 interface UploadPageProps {
-  defaultRole: UploaderRole;
-  onUpload: (resource: AcademicResource) => void;
+  defaultBranch: Branch;
+  onUploaded: (resource: AcademicResource) => void;
   onCancel: () => void;
 }
 
@@ -41,17 +41,17 @@ function inferSemester(year: StudyYear): number {
   }
 }
 
-export function UploadPage({ defaultRole, onUpload, onCancel }: UploadPageProps) {
+export function UploadPage({ defaultBranch, onUploaded, onCancel }: UploadPageProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [kind, setKind] = useState<ResourceKind>('question_paper');
-  const [role, setRole] = useState<UploaderRole>(defaultRole);
-  const [uploaderName, setUploaderName] = useState('');
+  const [title, setTitle] = useState('');
   const [subject, setSubject] = useState('');
   const [subjectCode, setSubjectCode] = useState('');
   const [regulation, setRegulation] = useState<Regulation>('R22');
   const [year, setYear] = useState<StudyYear>('3rd Year');
-  const [branch, setBranch] = useState<Branch>('IT');
+  const [semester, setSemester] = useState<number>(5);
+  const [branch, setBranch] = useState<Branch>(defaultBranch);
   const [examType, setExamType] = useState<ExamType>('Mid 1');
   const [noteCategory, setNoteCategory] = useState<NoteCategory>('Lecture Notes');
   const [examYear, setExamYear] = useState<number>(2025);
@@ -60,7 +60,22 @@ export function UploadPage({ defaultRole, onUpload, onCancel }: UploadPageProps)
   const [tagsInput, setTagsInput] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [myUploads, setMyUploads] = useState<AcademicResource[]>([]);
+
+  const loadMyUploads = useCallback(async () => {
+    try {
+      const res = await uploadApi.myUploads();
+      setMyUploads(res.data.documents);
+    } catch {
+      // Ignore background fetch errors here
+    }
+  }, []);
+
+  useEffect(() => {
+    loadMyUploads();
+  }, [loadMyUploads]);
 
   const handleFilePick = (file: File | undefined) => {
     if (!file) return;
@@ -77,94 +92,68 @@ export function UploadPage({ defaultRole, onUpload, onCancel }: UploadPageProps)
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleYearChange = (nextYear: StudyYear) => {
+    setYear(nextYear);
+    setSemester(inferSemester(nextYear));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanSubject = subject.trim();
     if (!cleanSubject) {
       setError('Enter the subject name.');
       return;
     }
+    if (!selectedFile) {
+      setError('Select a .pdf file to upload.');
+      return;
+    }
 
-    const cleanName = uploaderName.trim() || (role === 'Faculty' ? 'Faculty Member' : 'Student');
-    const cleanCode = subjectCode.trim().toUpperCase() || `${branch.replace(/[^A-Z]/g, '')}501PC`;
-    const fileUrl = selectedFile ? URL.createObjectURL(selectedFile) : undefined;
-    const generatedFileName =
-      selectedFile?.name ||
-      `${regulation}_${year.replace(/\s+/g, '')}_${branch}_${cleanSubject
-        .replace(/[^a-zA-Z0-9]+/g, '_')
-        .replace(/^_|_$/g, '')}_${kind === 'question_paper' ? examType.replace(/\s+/g, '') : 'Notes'}.pdf`;
+    setError('');
+    setIsSubmitting(true);
 
-    const autoTags = [
-      cleanSubject.toLowerCase(),
-      cleanCode.toLowerCase(),
-      year.toLowerCase(),
-      branch.toLowerCase(),
-      regulation.toLowerCase(),
-      kind === 'question_paper' ? examType.toLowerCase() : 'notes',
-      ...tagsInput
-        .split(',')
-        .map((t) => t.trim().toLowerCase())
-        .filter(Boolean),
-    ];
+    try {
+      const formData = new FormData();
+      formData.append('file', selectedFile);
+      formData.append('resourceType', kind === 'question_paper' ? 'paper' : 'notes');
+      formData.append(
+        'documentType',
+        kind === 'question_paper' ? examType : noteCategory,
+      );
+      if (title.trim()) {
+        formData.append('title', title.trim());
+      }
+      formData.append('subject', cleanSubject);
+      if (subjectCode.trim()) {
+        formData.append('subjectCode', subjectCode.trim().toUpperCase());
+      }
+      formData.append('regulation', regulation);
+      formData.append('year', year);
+      formData.append('semester', String(semester));
+      formData.append('branch', branch);
+      formData.append('academicYear', String(examYear));
+      formData.append('examMonth', examMonth.trim() || String(examYear));
+      formData.append('description', description.trim());
+      formData.append('tags', tagsInput);
 
-    const newResource: AcademicResource = {
-      id: `upload-${Date.now()}`,
-      kind,
-      title:
-        kind === 'question_paper'
-          ? `${cleanSubject} — ${examType} (${examYear})`
-          : `${cleanSubject} — ${noteCategory}`,
-      subject: cleanSubject,
-      subjectCode: cleanCode,
-      regulation,
-      year,
-      semesterNumber: inferSemester(year),
-      branch,
-      examType: kind === 'question_paper' ? examType : undefined,
-      noteCategory: kind === 'subject_notes' ? noteCategory : undefined,
-      examYear,
-      examMonth: examMonth.trim() || `${examYear}`,
-      uploaderName: cleanName,
-      uploaderRole: role,
-      uploadedAt: new Date().toISOString().slice(0, 10),
-      downloads: 0,
-      views: 0,
-      fileSize: selectedFile ? formatBytes(selectedFile.size) : '1.2 MB',
-      pages: kind === 'question_paper' ? 2 : 24,
-      tags: Array.from(new Set(autoTags)),
-      description:
-        description.trim() ||
-        `${regulation} ${year} ${branch} ${kind === 'question_paper' ? examType : noteCategory} for ${cleanSubject}.`,
-      verifiedByFaculty: role === 'Faculty',
-      fileName: generatedFileName,
-      fileUrl,
-      previewContent: {
-        duration:
-          kind === 'question_paper'
-            ? examType === 'Semester' || examType === 'Supplementary'
-              ? '3 Hours'
-              : '90 Minutes'
-            : undefined,
-        maxMarks:
-          kind === 'question_paper'
-            ? examType === 'Semester' || examType === 'Supplementary'
-              ? '70 Marks'
-              : '30 Marks'
-            : undefined,
-        sections: [
-          {
-            heading: kind === 'question_paper' ? `${examType} Paper` : noteCategory,
-            items: [
-              `Subject: ${cleanSubject} (${cleanCode})`,
-              `${regulation} · ${year} · ${branch}`,
-              description.trim() || 'Uploaded PDF file.',
-            ],
-          },
-        ],
-      },
-    };
-
-    onUpload(newResource);
+      const res = await uploadApi.upload(formData);
+      setTitle('');
+      setSubject('');
+      setSubjectCode('');
+      setDescription('');
+      setTagsInput('');
+      setSelectedFile(null);
+      await loadMyUploads();
+      onUploaded(res.data.document);
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setError(err.message);
+      } else {
+        setError('Upload failed. Please check the file and try again.');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -202,44 +191,18 @@ export function UploadPage({ defaultRole, onUpload, onCancel }: UploadPageProps)
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label className="mb-2 block text-xs font-semibold text-slate-500">Role</label>
-            <div className="neu-inset-sm grid grid-cols-2 gap-2 rounded-2xl p-1.5">
-              <button
-                type="button"
-                onClick={() => setRole('Student')}
-                className={`rounded-xl py-2 text-xs font-semibold transition-all ${
-                  role === 'Student' ? 'neu-raised-sm text-purple-700' : 'text-slate-500'
-                }`}
-              >
-                Student
-              </button>
-              <button
-                type="button"
-                onClick={() => setRole('Faculty')}
-                className={`rounded-xl py-2 text-xs font-semibold transition-all ${
-                  role === 'Faculty' ? 'neu-raised-sm text-purple-700' : 'text-slate-500'
-                }`}
-              >
-                Faculty
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="upload-name" className="mb-2 block text-xs font-semibold text-slate-500">
-              Name
-            </label>
-            <input
-              id="upload-name"
-              type="text"
-              value={uploaderName}
-              onChange={(e) => setUploaderName(e.target.value)}
-              placeholder="Your name"
-              className="neu-inset-sm w-full rounded-2xl px-4 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none"
-            />
-          </div>
+        <div>
+          <label htmlFor="upload-title" className="mb-2 block text-xs font-semibold text-slate-500">
+            Document Title <span className="font-normal text-slate-400">(optional)</span>
+          </label>
+          <input
+            id="upload-title"
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Automata & Compiler Design — Mid 1 (Set A)"
+            className="neu-inset-sm w-full rounded-2xl px-4 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none"
+          />
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -271,7 +234,7 @@ export function UploadPage({ defaultRole, onUpload, onCancel }: UploadPageProps)
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
           <div>
             <label className="mb-2 block text-xs font-semibold text-slate-500">Regulation</label>
             <select
@@ -291,12 +254,27 @@ export function UploadPage({ defaultRole, onUpload, onCancel }: UploadPageProps)
             <label className="mb-2 block text-xs font-semibold text-slate-500">Year</label>
             <select
               value={year}
-              onChange={(e) => setYear(e.target.value as StudyYear)}
+              onChange={(e) => handleYearChange(e.target.value as StudyYear)}
               className="neu-inset-sm w-full rounded-2xl px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:outline-none"
             >
               {YEARS.map((y) => (
                 <option key={y} value={y}>
                   {y}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-2 block text-xs font-semibold text-slate-500">Semester</label>
+            <select
+              value={semester}
+              onChange={(e) => setSemester(Number(e.target.value))}
+              className="neu-inset-sm w-full rounded-2xl px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:outline-none"
+            >
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
+                <option key={s} value={s}>
+                  Sem {s}
                 </option>
               ))}
             </select>
@@ -463,9 +441,7 @@ export function UploadPage({ defaultRole, onUpload, onCancel }: UploadPageProps)
           </div>
         </div>
 
-        {error && (
-          <p className="text-xs font-semibold text-rose-600">{error}</p>
-        )}
+        {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
 
         <div className="flex items-center justify-end gap-3 pt-2">
           <button
@@ -477,12 +453,37 @@ export function UploadPage({ defaultRole, onUpload, onCancel }: UploadPageProps)
           </button>
           <button
             type="submit"
-            className="neu-btn-primary rounded-2xl px-6 py-2.5 text-sm font-semibold"
+            disabled={isSubmitting}
+            className="neu-btn-primary rounded-2xl px-6 py-2.5 text-sm font-semibold disabled:opacity-60"
           >
-            Upload
+            {isSubmitting ? 'Uploading...' : 'Upload'}
           </button>
         </div>
       </form>
+
+      {myUploads.length > 0 && (
+        <section className="neu-raised mt-8 rounded-3xl p-6 sm:p-8">
+          <h2 className="mb-4 font-display text-lg font-bold text-slate-800">My Uploads</h2>
+          <div className="space-y-3">
+            {myUploads.map((item) => (
+              <div
+                key={item.id}
+                className="neu-inset-sm flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-slate-800">{item.title}</p>
+                  <p className="text-xs text-slate-500">
+                    {item.branch} · {item.year} · {item.fileSize}
+                  </p>
+                </div>
+                <span className="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-semibold uppercase text-emerald-700">
+                  {item.isPublished !== false ? 'Published' : item.status || 'Published'}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

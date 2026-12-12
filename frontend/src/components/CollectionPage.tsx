@@ -5,7 +5,7 @@ import { FilterBar } from './FilterBar';
 import { ResourceCard } from './ResourceCard';
 
 interface CollectionPageProps {
-  page: Exclude<PageId, 'search' | 'upload'>;
+  page: Exclude<PageId, 'search' | 'upload' | 'profile'>;
   query: string;
   onQueryChange: (value: string) => void;
   filters: FilterState;
@@ -18,9 +18,11 @@ interface CollectionPageProps {
   onPreview: (resource: AcademicResource) => void;
   onDownload: (resource: AcademicResource) => void;
   onGoToSearch: () => void;
+  isLoading?: boolean;
+  errorMessage?: string | null;
 }
 
-const PAGE_TITLES: Record<Exclude<PageId, 'search' | 'upload'>, string> = {
+const PAGE_TITLES: Record<Exclude<PageId, 'search' | 'upload' | 'profile'>, string> = {
   papers: 'Question Papers',
   notes: 'Subject PDFs',
   saved: 'Saved',
@@ -40,6 +42,8 @@ export function CollectionPage({
   onPreview,
   onDownload,
   onGoToSearch,
+  isLoading = false,
+  errorMessage = null,
 }: CollectionPageProps) {
   const title = PAGE_TITLES[page];
 
@@ -81,7 +85,15 @@ export function CollectionPage({
         showExamType={page !== 'notes'}
       />
 
-      {results.length > 0 ? (
+      {isLoading ? (
+        <div className="neu-raised mx-auto mt-8 max-w-md rounded-3xl p-8 text-center">
+          <p className="text-sm font-semibold text-slate-600">Loading files...</p>
+        </div>
+      ) : errorMessage ? (
+        <div className="neu-raised mx-auto mt-8 max-w-md rounded-3xl p-8 text-center">
+          <p className="text-sm font-semibold text-rose-600">{errorMessage}</p>
+        </div>
+      ) : results.length > 0 ? (
         <div className="mt-7 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
           {results.map(({ resource }) => (
             <ResourceCard

@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Bookmark, Download, X } from 'lucide-react';
+import { ApiClientError, documentsApi } from '../services/api';
 import type { AcademicResource } from '../types';
 
 interface PreviewModalProps {
@@ -17,6 +18,10 @@ export function PreviewModal({
   onToggleBookmark,
   onDownload,
 }: PreviewModalProps) {
+  const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
+  const [isLoadingPdf, setIsLoadingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+
   useEffect(() => {
     if (!resource) return;
     const handleEsc = (e: KeyboardEvent) => {
@@ -25,6 +30,53 @@ export function PreviewModal({
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
   }, [resource, onClose]);
+
+  useEffect(() => {
+    if (!resource) {
+      setPdfBlobUrl(null);
+      setPdfError(null);
+      setIsLoadingPdf(false);
+      return;
+    }
+
+    let cancelled = false;
+    let createdUrl: string | null = null;
+
+    setIsLoadingPdf(true);
+    setPdfError(null);
+    setPdfBlobUrl(null);
+
+    documentsApi
+      .fetchPreviewBlobUrl(resource.id)
+      .then((url) => {
+        if (cancelled) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        createdUrl = url;
+        setPdfBlobUrl(url);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setPdfError(
+          err instanceof ApiClientError
+            ? err.message
+            : 'Unable to load PDF preview from cloud storage.',
+        );
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoadingPdf(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      if (createdUrl) {
+        URL.revokeObjectURL(createdUrl);
+      }
+    };
+  }, [resource]);
 
   if (!resource) return null;
 
@@ -78,10 +130,14 @@ export function PreviewModal({
 
         <div className="flex-1 overflow-y-auto p-5 sm:p-6">
           <div className="neu-inset rounded-3xl p-4 sm:p-6">
-            {resource.fileUrl ? (
+            {isLoadingPdf ? (
+              <div className="flex h-[48vh] items-center justify-center rounded-2xl bg-white/80">
+                <p className="text-sm font-semibold text-slate-600">Loading PDF preview...</p>
+              </div>
+            ) : pdfBlobUrl ? (
               <div className="overflow-hidden rounded-2xl bg-white">
                 <iframe
-                  src={resource.fileUrl}
+                  src={pdfBlobUrl}
                   title={resource.title}
                   className="h-[58vh] w-full"
                 />
@@ -107,30 +163,15 @@ export function PreviewModal({
                       </>
                     )}
                   </div>
-
-                  {(resource.previewContent.duration || resource.previewContent.maxMarks) && (
-                    <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs font-semibold text-slate-700">
-                      <span>Time: {resource.previewContent.duration}</span>
-                      <span>Max Marks: {resource.previewContent.maxMarks}</span>
-                    </div>
-                  )}
                 </div>
 
-                <div className="mt-6 space-y-6">
-                  {resource.previewContent.sections.map((section) => (
-                    <div key={section.heading}>
-                      <h4 className="pb-1.5 text-sm font-bold text-slate-800">
-                        {section.heading}
-                      </h4>
-                      <ul className="mt-2 space-y-2.5 text-sm leading-relaxed text-slate-700">
-                        {section.items.map((item, idx) => (
-                          <li key={idx} className="rounded-xl border border-slate-100 bg-slate-50/70 px-4 py-2.5">
-                            {item}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
+                <div className="mt-6 space-y-3 text-center">
+                  <p className="text-sm leading-relaxed text-slate-700">{resource.description}</p>
+                  {pdfError && (
+                    <p className="rounded-xl bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-800">
+                      {pdfError}
+                    </p>
+                  )}
                 </div>
               </div>
             )}

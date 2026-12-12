@@ -1,0 +1,14 @@
+{
+  "command": "dev",
+  "root": "C:/Users/jigyasha/Desktop/Getnote backend/GetNote",
+  "configFile": null,
+  "mode": "development",
+  "pid": 9892,
+  "startTime": "win32:639326541410814797",
+  "urls": {
+    "local": [
+      "http://localhost:5173/"
+    ],
+    "network": []
+  }
+}

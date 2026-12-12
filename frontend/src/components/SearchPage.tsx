@@ -13,6 +13,8 @@ interface SearchPageProps {
   onPreview: (resource: AcademicResource) => void;
   onDownload: (resource: AcademicResource) => void;
   onOpenUpload: () => void;
+  isLoading?: boolean;
+  errorMessage?: string | null;
 }
 
 const QUICK_TERMS = [
@@ -31,6 +33,8 @@ export function SearchPage({
   onPreview,
   onDownload,
   onOpenUpload,
+  isLoading = false,
+  errorMessage = null,
 }: SearchPageProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const hasSearched = query.trim().length > 0;
@@ -142,7 +146,15 @@ export function SearchPage({
             </button>
           </div>
 
-          {results.length > 0 ? (
+          {isLoading ? (
+            <div className="neu-raised mx-auto mt-6 max-w-md rounded-3xl p-8 text-center">
+              <p className="text-sm font-semibold text-slate-600">Searching files...</p>
+            </div>
+          ) : errorMessage ? (
+            <div className="neu-raised mx-auto mt-6 max-w-md rounded-3xl p-8 text-center">
+              <p className="text-sm font-semibold text-rose-600">{errorMessage}</p>
+            </div>
+          ) : results.length > 0 ? (
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
               {results.map(({ resource }) => (
                 <ResourceCard

@@ -6,7 +6,7 @@ import {
   Upload,
   User,
 } from 'lucide-react';
-import type { PageId, UploaderRole } from '../types';
+import type { PageId } from '../types';
 
 interface SidebarProps {
   activePage: PageId;
@@ -14,8 +14,7 @@ interface SidebarProps {
   savedCount: number;
   papersCount: number;
   notesCount: number;
-  currentRole: UploaderRole;
-  onRoleChange: (role: UploaderRole) => void;
+  userName: string;
 }
 
 interface NavItem {
@@ -31,8 +30,7 @@ export function Sidebar({
   savedCount,
   papersCount,
   notesCount,
-  currentRole,
-  onRoleChange,
+  userName,
 }: SidebarProps) {
   const navItems: NavItem[] = [
     { id: 'search', label: 'Search', icon: Search },
@@ -105,14 +103,16 @@ export function Sidebar({
           <div className="mb-3 h-px w-full bg-slate-300/60" />
           <button
             type="button"
-            onClick={() => onRoleChange(currentRole === 'Student' ? 'Faculty' : 'Student')}
-            className="neu-btn flex w-full items-center gap-3.5 rounded-2xl p-2.5 text-left"
+            onClick={() => onNavigate('profile')}
+            className={`flex w-full items-center gap-3.5 rounded-2xl p-2.5 text-left transition-all duration-200 ${
+              activePage === 'profile' ? 'neu-inset text-purple-700' : 'neu-btn'
+            }`}
           >
             <div className="flex h-6 w-6 shrink-0 items-center justify-center text-slate-600">
               <User className="h-[18px] w-[18px]" />
             </div>
-            <span className="-translate-x-2 text-xs font-semibold whitespace-nowrap text-slate-700 opacity-0 transition-all duration-300 ease-out group-hover/sidebar:translate-x-0 group-hover/sidebar:opacity-100">
-              {currentRole}
+            <span className="-translate-x-2 truncate text-xs font-semibold whitespace-nowrap text-slate-700 opacity-0 transition-all duration-300 ease-out group-hover/sidebar:translate-x-0 group-hover/sidebar:opacity-100">
+              {userName}
             </span>
           </button>
         </div>
